@@ -1,0 +1,32 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isValidOrder(data) {
+      let allowedKeys = ['subtotal', 'discount', 'total', 'createdAt'];
+      return data.keys().hasAll(allowedKeys) &&
+             data.keys().hasOnly(allowedKeys) &&
+             data.subtotal is number &&
+             data.subtotal > 0 &&
+             data.subtotal <= 1000000 &&
+             data.discount is number &&
+             data.discount >= 0 &&
+             data.discount <= data.subtotal &&
+             data.total is number &&
+             data.total >= 0 &&
+             data.total <= data.subtotal &&
+             data.createdAt is timestamp &&
+             data.createdAt == request.time;
+    }
+
+    // Storefront checkout is write-once; clients cannot read or modify orders.
+    match /orders/{orderId} {
+      allow create: if isValidOrder(request.resource.data);
+      allow read, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
